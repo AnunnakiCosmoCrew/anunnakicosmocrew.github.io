@@ -57,9 +57,12 @@ jobs:
     # `/go` alone, or followed by a space, a tab or a line break (what the shared workflow's
     # `^/go([[:space:]]|$)` accepts): `/gone` or `/goal` never start a runner or reach the fire
     # token. fromJSON('"\n"') is how an expression spells a newline.
-    # A dispatcher start (workflow_dispatch) always passes; who may start one is the shared job's check.
+    # A dispatcher start (workflow_dispatch) passes only from the dispatcher App or the founder, so no
+    # other dispatch joins the issue's concurrency group (it would replace a queued `/go`) or reaches
+    # the fire token; the shared job checks the actor and the triggering actor again, fail closed.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' &&
+       (github.actor == 'emirers-dispatcher[bot]' || github.actor == 'mertyertugrul')) ||
       (github.event.comment.user.login == 'mertyertugrul' &&
        (github.event.comment.body == '/go' ||
         startsWith(github.event.comment.body, '/go ') ||

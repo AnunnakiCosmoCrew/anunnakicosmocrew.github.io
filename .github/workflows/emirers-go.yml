@@ -8,11 +8,44 @@
 # The `if` below skips every other comment before the shared workflow is even fetched. Because
 # every routine repo runs the shared workflow `@main` with its fire token, project-templates `main`
 # must require a PR and the `actions-test` check (`go-workflow.py --check` verifies it).
+#
+# EM-267: the dispatcher also starts and continues agents through `workflow_dispatch` (EM-266,
+# `EMIRERS_FIRE=workflow`), with the inputs `emirer` sends (scripts/wffire.py `inputs_for`). The
+# shared `dispatch` job accepts such a start only from the dispatcher App's login or the founder,
+# checks every input against a fixed pattern and writes `request=<id>` in its run marker.
 name: EmirErs go
 
 on:
   issue_comment:
     types: [created]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: The issue number
+        required: true
+        type: string
+      mode:
+        description: task (new work) or continue
+        required: true
+        type: string
+      branch:
+        description: The agent branch
+        required: true
+        type: string
+      model:
+        description: The model the board names (the shared workflow checks it)
+        required: true
+        type: string
+      request_id:
+        description: The dispatcher's request id, written back in the run marker
+        required: false
+        type: string
+        default: ''
+      focus:
+        description: A continue run's focus line
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -24,23 +57,32 @@ jobs:
     # `/go` alone, or followed by a space, a tab or a line break (what the shared workflow's
     # `^/go([[:space:]]|$)` accepts): `/gone` or `/goal` never start a runner or reach the fire
     # token. fromJSON('"\n"') is how an expression spells a newline.
+    # A dispatcher start (workflow_dispatch) always passes; who may start one is the shared job's check.
     if: >-
-      github.event.comment.user.login == 'mertyertugrul' &&
-      (github.event.comment.body == '/go' ||
-       startsWith(github.event.comment.body, '/go ') ||
-       startsWith(github.event.comment.body, format('/go{0}', fromJSON('"\n"'))) ||
-       startsWith(github.event.comment.body, format('/go{0}', fromJSON('"\r"'))) ||
-       startsWith(github.event.comment.body, format('/go{0}', fromJSON('"\t"'))))
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.comment.user.login == 'mertyertugrul' &&
+       (github.event.comment.body == '/go' ||
+        startsWith(github.event.comment.body, '/go ') ||
+        startsWith(github.event.comment.body, format('/go{0}', fromJSON('"\n"'))) ||
+        startsWith(github.event.comment.body, format('/go{0}', fromJSON('"\r"'))) ||
+        startsWith(github.event.comment.body, format('/go{0}', fromJSON('"\t"')))))
     # Job level, so it is evaluated after `if`: a skipped run (any other comment) never joins the
     # group and so never replaces a queued `/go`.
     concurrency:
-      group: emirers-go-${{ github.event.issue.number }}
+      group: emirers-go-${{ github.event.issue.number || inputs.issue }}
       cancel-in-progress: false
     uses: AnunnakiCosmoCrew/project-templates/.github/workflows/emirers-go.yml@main
     with:
       routine_id: "trig_018thffEiQhwkfQyLNmYnjHP"
       routine_opus_id: "trig_013VK53urCZXmPBMUb9oSEZA"
       branch_prefix: "feature/"
+      dispatcher_login: "emirers-dispatcher[bot]"
+      dispatch_issue: ${{ inputs.issue }}
+      dispatch_mode: ${{ inputs.mode == 'task' && 'new' || inputs.mode }}
+      dispatch_branch: ${{ inputs.branch }}
+      dispatch_model: ${{ inputs.model }}
+      dispatch_request: ${{ inputs.request_id }}
+      dispatch_focus: ${{ inputs.focus }}
     secrets:
       fire_token: ${{ secrets.EMIRERS_FIRE_TOKEN }}
       fire_token_opus: ${{ secrets.EMIRERS_FIRE_TOKEN_OPUS }}

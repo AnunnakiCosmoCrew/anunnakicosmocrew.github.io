@@ -43,6 +43,31 @@ copyright holder for everything here.
 - **No private data or authentication in the public site** (`adr/0002`). The
   metrics dashboard is separately gated (`adr/0003`, `adr/0005`).
 
+## Production does not depend on a local machine
+
+The founder's rule for every Luvita repository (2026-12-12): production is as independent of any
+local environment as it can be. It is the Twelve-Factor App approach (dev/prod parity, settings in
+the environment) plus infrastructure as code.
+
+- Nothing that runs live needs the founder's Mac, an agent's workspace, or a file that only one
+  machine holds.
+- Build, test and deploy from the repository through CI (GitHub Actions). A deploy by hand from a
+  laptop is the emergency path only, and each use is written down in the release's issue.
+- Build once (a container image, or the stack's own artifact) and run that same build in every
+  environment. Environments differ only in settings, never in code paths.
+- Settings and secrets come from the environment and the cloud's secret store (Azure Key Vault,
+  since Luvita runs on Azure), never from a file on one machine. Nothing secret is committed or
+  logged.
+- Cloud resources are created and changed from code kept in the repository (Bicep, Terraform or a
+  script that is safe to run twice), not by hand in the portal. A step that still has to be done by
+  hand is written down in the repository.
+- Local development stays easy (Docker Compose or a dev container) and is a copy of production for
+  development, never a part of it.
+- A pull request that adds a step only one machine can do says why in its body. The review treats
+  a missing reason as a finding.
+
+How this repository deploys is in README.md, "Deployment".
+
 ## Design brief
 
 The live public site follows [`DESIGN.md`](DESIGN.md) ("round 2", `adr/0009`,

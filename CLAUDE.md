@@ -46,8 +46,8 @@ copyright holder for everything here.
 ## Production does not depend on a local machine
 
 The founder's rule for every Luvita repository (2026-12-12): production is as independent of any
-local environment as it can be. It is the Twelve-Factor App approach (dev/prod parity, settings in
-the environment) plus infrastructure as code.
+local environment as it can be. It is the Twelve-Factor App approach (all twelve factors, listed
+at the end of this section) plus infrastructure as code.
 
 Apply each point where it fits this repository. A static site, a library or an app that runs on
 the user's own device has no live server, but its build and release still come from CI. Where a
@@ -77,6 +77,43 @@ states today's setup: work towards the goal and don't break today's setup.
 How the public site deploys is in README.md, "Deployment". The metrics API Worker is still deployed
 by hand (`npm run deploy:api`), with its secrets set by `wrangler secret put`: that is a known gap
 under the point above.
+
+### The twelve factors here
+
+All twelve Twelve-Factor rules, one line each for this repository. Where a line above already
+says it, the list points there. This monorepo holds three deployables: the public site
+(`apps/web`, GitHub Pages), the metrics dashboard (`apps/metrics`, Cloudflare Pages) and the
+metrics API (`services/metrics-api`, a Cloudflare Worker).
+
+1. **Codebase:** this repository is the one codebase of the three; each deploys on its own, and
+   shared code lives in `packages/`. Code from another repository is moved here or published as a
+   package, never copied by hand.
+2. **Dependencies:** every dependency is declared in the workspace `package.json` files and pinned
+   by the root `package-lock.json` (`npm ci`), and `.nvmrc` pins Node; nothing is assumed from the
+   Mac.
+3. **Config:** the public site needs no secrets; the Worker reads its settings from `wrangler.toml`
+   `[vars]` and its credentials from Worker secrets, never from a file on one machine (above).
+4. **Backing services:** the Worker's KV store (`METRICS_KV`), Cloudflare Access and, from phase
+   3, the App Store Connect and Firebase sources are attached through bindings and settings;
+   swapping one is a settings change, not a code change.
+5. **Build, release, run:** `deploy.yml` builds `apps/web/dist` once on `main` and publishes that
+   exact artifact (above). The Worker is still deployed by hand with `npm run deploy:api`: a known
+   gap (above).
+6. **Processes:** the Worker keeps nothing between requests; the metrics aggregate lives in KV. The
+   public site is static files with no state.
+7. **Port binding:** not a server here: GitHub Pages, Cloudflare Pages and the Workers runtime
+   serve the code; `npm run dev` and `npm run preview` bind a port only for a local look.
+8. **Concurrency:** more load is carried by GitHub Pages and Cloudflare's edge, not a bigger
+   process.
+9. **Disposability:** a Worker invocation starts fast and holds nothing that a restart could lose;
+   any site deploy can be replaced by the next build of `main`.
+10. **Dev/prod parity:** CI and the deploy run the same `npm ci` and builds, and a local run uses
+    the Node version in `.nvmrc` (above). The dashboard reads sample data today (`adr/0005`).
+11. **Logs:** the Worker writes events to the console for Cloudflare to collect, with no secret or
+    Access token in a line; the static sites write no logs.
+12. **Admin processes:** one-off and repeated tasks (the daily rebuild, the weekly link check,
+    the Worker's scheduled pull into KV from phase 3) run from this repository's code through CI or
+    the platform, never by hand from a laptop against production.
 
 ## Design brief
 

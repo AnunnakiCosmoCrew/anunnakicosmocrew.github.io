@@ -74,7 +74,9 @@ states today's setup: work towards the goal and don't break today's setup.
   or secret in a local file, a path on one machine, a scheduled job on the Mac) says why in its
   body. The review treats a missing reason as a finding.
 
-How this repository deploys is in README.md, "Deployment".
+How the public site deploys is in README.md, "Deployment". The metrics API Worker is still deployed
+by hand (`npm run deploy:api`), with its secrets set by `wrangler secret put`: that is a known gap
+under the point above.
 
 ## Design brief
 
